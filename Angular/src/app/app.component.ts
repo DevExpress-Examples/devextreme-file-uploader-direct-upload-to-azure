@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { NgFor } from '@angular/common';
+import { Component, signal } from '@angular/core';
+
 import { HttpClient } from '@angular/common/http';
 import { lastValueFrom } from 'rxjs';
 
@@ -11,27 +11,22 @@ import { DxLoadPanelModule } from 'devextreme-angular/ui/load-panel';
 
 @Component({
   selector: 'app-root',
-  imports: [DxFileUploaderModule, DxLoadPanelModule, NgFor],
+  imports: [DxFileUploaderModule, DxLoadPanelModule],
   templateUrl: './app.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app.component.scss'],
 })
 export class AppComponent {
-  requests: any[];
+  readonly requests = signal<any[]>([]);
 
-  wrapperClassName: string;
+  readonly wrapperClassName = signal('');
 
-  loadPanelVisible: boolean;
+  readonly loadPanelVisible = signal(true);
 
   gateway: AzureGateway;
 
   constructor(http: HttpClient) {
     const endpointUrl = 'https://localhost:7021/api/file-uploader-azure-access';
     this.gateway = new AzureGateway(endpointUrl, this.onRequestExecuted.bind(this));
-
-    this.requests = [];
-    this.wrapperClassName = '';
-    this.loadPanelVisible = true;
 
     this.checkAzureStatus(http);
     this.uploadChunk = this.uploadChunk.bind(this);
@@ -55,14 +50,14 @@ export class AppComponent {
 
   onRequestExecuted({ method, urlPath, queryString }: { method: string; urlPath: string; queryString: string }): void {
     const request = { method, urlPath, queryString };
-    this.requests.unshift(request);
+    this.requests.update((requests) => [request, ...requests]);
   }
 
   checkAzureStatus(http: HttpClient): void {
     lastValueFrom(http.get<{ active: boolean }>('https://localhost:7021/api/file-azure-status?widgetType=fileUploader'))
       .then((result) => {
-        this.wrapperClassName = result.active ? 'show-widget' : 'show-message';
-        this.loadPanelVisible = false;
+        this.wrapperClassName.set(result.active ? 'show-widget' : 'show-message');
+        this.loadPanelVisible.set(false);
       })
       .catch(() => { });
   }
